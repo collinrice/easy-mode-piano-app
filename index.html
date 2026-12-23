@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Easy Mode Piano</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="Play simple tunes on a piano by following the lit key. No sheet music, no note names.">
+  <meta name="theme-color" content="#12352c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Easy Piano">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <main id="home" class="screen">
+    <nav class="rail">
+      <h1>Easy Mode Piano</h1>
+      <div id="filters" class="filters"></div>
+      <p id="install" class="install" hidden>To keep this on your phone, tap Share, then <b>Add to Home Screen</b>.</p>
+    </nav>
+    <div id="songs" class="songs"></div>
+  </main>
+
+  <main id="player" class="screen" hidden>
+    <header class="bar">
+      <a class="btn back" href="#" aria-label="Back to songs">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </a>
+      <div class="title"><h2 id="title"></h2><p id="by"></p></div>
+      <div id="parts" class="parts" role="group" aria-label="Parts of the tune"></div>
+      <button id="where" class="btn" type="button"><span>Find keys</span></button>
+      <button id="loop" class="btn" type="button" aria-pressed="false"><span>Repeat part</span></button>
+      <button id="speed" class="btn" type="button"><span></span></button>
+      <button id="play" class="btn play" type="button"><svg viewBox="0 0 24 24"></svg><span></span></button>
+    </header>
+    <div id="stage" class="stage">
+      <canvas id="path"></canvas>
+      <p id="hint" class="hint" hidden></p>
+      <div id="done" class="done" hidden>
+        <p>That’s the whole tune.</p>
+        <div><button id="again" class="btn" type="button"><span>Play it again</span></button>
+        <a id="next" class="btn play" href="#"><span></span></a></div>
+      </div>
+    </div>
+    <div class="felt"></div>
+    <div id="keyboard" class="keyboard"></div>
+    <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></div>
+  </main>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "Easy Mode Piano",
+  "short_name": "Easy Piano",
+  "description": "Play simple tunes on a piano by following the lit key.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#12352c",
+  "theme_color": "#12352c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
