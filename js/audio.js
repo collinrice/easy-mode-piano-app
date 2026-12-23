@@ -9,7 +9,7 @@ const voices = new Set();
 
 export function initAudio() {
   // Without this, iOS silences Web Audio whenever the ring switch is off.
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* unsupported */ }
+  setSession('playback');
 
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
@@ -33,6 +33,11 @@ export function initAudio() {
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('pointerup', unlock, true);
   document.addEventListener('keydown', unlock, true);
+}
+
+/** Tell iOS what the app does with sound: 'playback' or 'play-and-record'. */
+export function setSession(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* unsupported */ }
 }
 
 export function unlock() {

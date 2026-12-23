@@ -1,6 +1,7 @@
 import { SONGS, GROUPS } from './songs.js';
 import { layoutKeys, describeKey, pianoMap } from './keys.js';
-import { initAudio, unlock, play as sound, stopAll, audioTime, audioRunning } from './audio.js';
+import { initAudio, unlock, setSession, play as sound, stopAll, audioTime, audioRunning } from './audio.js';
+import { canListen, openMicrophone } from './listen.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -16,7 +17,7 @@ const save = () => {
 saved.played ??= {};
 saved.speed ??= 1;
 
-const SPEEDS = [{ name: 'Slow', rate: 0.5 }, { name: 'Medium', rate: 0.75 }, { name: 'Full speed', rate: 1 }];
+const SPEEDS = [{ name: 'Slow', rate: 0.5 }, { name: 'Medium', rate: 0.75 }, { name: 'Full', rate: 1 }];
 
 // ---------------------------------------------------------------------- Home
 
@@ -62,8 +63,8 @@ $('filters').addEventListener('click', (e) => {
 
 // -------------------------------------------------------------------- Player
 //
-// There are no modes to choose. When the tune is paused it waits for the
-// player: each correct key moves it on. "Play" makes it run by itself.
+// When the tune is paused it waits for the player: each correct key moves it on.
+// "Play" makes it run by itself. "Listen" lets a real piano press the keys.
 
 let song = null;
 let layout = null;
@@ -80,6 +81,8 @@ let lastVoice = null;
 let frame = 0;
 let lastFrame = 0;
 let wakeLock = null;
+let mic = null;       // open microphone, while listening
+let micRequest = 0;   // changes whenever listening is switched on or off
 
 const rate = () => (song.bpm / 60) * SPEEDS[saved.speed].rate; // beats per second
 
@@ -99,7 +102,8 @@ function openSong(next) {
   buildKeyboard();
   restart();
   sizeCanvas();
-  if (!saved.hinted) showHint('Press the yellow key. The tune waits for you.');
+  if (mic) showHint(LISTENING);
+  else if (!saved.hinted) showHint('Press the yellow key. The tune waits for you.');
   else hideHint();
   keepAwake();
   cancelAnimationFrame(frame);
@@ -110,6 +114,7 @@ function openSong(next) {
 function closeSong() {
   cancelAnimationFrame(frame);
   setRunning(false);
+  stopListening();
   stopAll();
   song = null;
   wakeLock?.release?.().catch(() => {});
@@ -183,6 +188,7 @@ function press(midi) {
 }
 
 function ring(midi) {
+  if (mic) return; // or the microphone would hear the app itself
   lastVoice?.release();
   lastVoice = sound(midi);
 }
@@ -191,8 +197,9 @@ function ring(midi) {
 function stepOn() {
   if (finished) return;
   ring(song.notes[index].midi);
-  if (!saved.hinted) {
-    if (index === 3) showHint('At a real piano? Tap up here to move on.');
+  if (mic) hideHint();
+  else if (!saved.hinted) {
+    if (index === 3) showHint(canListen() ? 'At a real piano? Tap Listen and play it there.' : 'At a real piano? Tap up here to move on.');
     if (index === 9) { saved.hinted = true; save(); hideHint(); }
   }
   advance();
@@ -241,6 +248,67 @@ $('stage').addEventListener('pointerdown', (e) => {
   stepOn();
 });
 
+// ---- Playing on a real piano
+
+const LISTENING = 'Listening. Play the yellow key on your piano.';
+
+async function startListening() {
+  if (running) togglePlay();
+  stopAll();
+  const request = ++micRequest;
+  $('listen').setAttribute('aria-pressed', 'true');
+  setSession('play-and-record');
+  showHint('Waiting for the microphone.');
+  try {
+    const opened = await openMicrophone({
+      expected: () => (song && !finished ? song.notes[index].midi : null),
+      onNote: heard,
+      onLevel: (level) => $('listen').style.setProperty('--level', level.toFixed(2)),
+      onEnd: () => { stopListening(); showHint('The microphone was switched off. Tap Listen to start again.'); },
+    });
+    if (request !== micRequest) return opened.stop(); // switched off meanwhile
+    mic = opened;
+    showHint(LISTENING);
+  } catch (error) {
+    if (request !== micRequest) return;
+    stopListening();
+    showHint({
+      NotAllowedError: 'Microphone access is off. Allow it in your phone’s settings, then tap Listen again.',
+      NotFoundError: 'This device has no microphone.',
+    }[error.name] ?? 'The microphone didn’t start. Close other apps that use it and try again.');
+  }
+}
+
+function stopListening() {
+  micRequest++;
+  mic?.stop();
+  mic = null;
+  setSession('playback');
+  $('listen').setAttribute('aria-pressed', 'false');
+  $('listen').style.removeProperty('--level');
+}
+
+function heard(midi) {
+  if (!song || running || finished || !$('sheet').hidden) return;
+  const wanted = song.notes[index].midi;
+  // Any octave will do: people often sit further up or down a real piano.
+  if ((midi - wanted) % 12 === 0) return stepOn();
+  while (midi > layout.high) midi -= 12;
+  while (midi < layout.low) midi += 12;
+  const el = keyEls.get(midi);
+  if (el) {
+    el.classList.add('heard');
+    setTimeout(() => el.classList.remove('heard'), 350);
+  }
+  nudge(keyEls.get(wanted));
+}
+
+$('listen').hidden = !canListen();
+$('listen').addEventListener('click', () => {
+  if ($('listen').getAttribute('aria-pressed') === 'true') { stopListening(); hideHint(); }
+  else startListening();
+});
+
 // ---- Playing by itself
 
 function setRunning(on) {
@@ -266,6 +334,7 @@ function togglePlay() {
     setRunning(false);
     stopAll();
   } else {
+    stopListening();
     if (finished) seek(0);
     setRunning(true);
     startClock();
@@ -329,7 +398,9 @@ $('where').addEventListener('click', () => {
     <h3 id="sheet-title">Find these keys on a real piano</h3>
     ${pianoMap(song.low, song.high, first)}
     <p>The bright keys are all you need, near the middle. Start on the yellow one: <b>${describeKey(first)}</b>.</p>
-    <p>Prop your phone up and press Play to follow along, or tap above the keys to move one note at a time.</p>
+    <p>${canListen()
+    ? 'Prop your phone up and tap Listen. It hears your piano and moves on when you play the right key.'
+    : 'Prop your phone up and press Play to follow along, or tap above the keys to move one note at a time.'}</p>
     <button class="btn play" type="button"><span>Got it</span></button>`;
   $('sheet').hidden = false;
   const close = $('sheet').querySelector('button');
@@ -501,6 +572,7 @@ document.addEventListener('visibilitychange', () => {
   if (!song) return;
   if (document.hidden) {
     if (running) togglePlay();
+    if ($('listen').getAttribute('aria-pressed') === 'true' && mic) { stopListening(); hideHint(); }
   } else keepAwake();
 });
 

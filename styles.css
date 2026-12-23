@@ -101,7 +101,7 @@ body {
 }
 
 .bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
-.title { flex: 1 0 104px; min-width: 60px; padding-right: 6px; }
+.title { flex: 1 0 118px; min-width: 60px; padding-right: 6px; }
 .title h2, .title p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title h2 { font-size: 16px; line-height: 1.2; font-weight: 700; }
 .title p { font-size: 12px; line-height: 1.25; color: var(--mint); }
@@ -118,6 +118,17 @@ body {
 .btn.play { background: var(--play); color: var(--on-play); font-weight: 700; }
 #play { min-width: 92px; }
 #speed { min-width: 78px; }
+
+/* The mic fills up with what it hears. */
+#listen { position: relative; overflow: hidden; }
+#listen > * { position: relative; }
+#listen svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#listen path { fill: none; }
+#listen[aria-pressed="true"] { background: #5f9c87; }
+#listen[aria-pressed="true"]::before {
+  content: ""; position: absolute; inset: 0; background: var(--mint);
+  transform-origin: 0 50%; transform: scaleX(var(--level, 0));
+}
 
 .parts { display: flex; flex: 0 1 auto; min-width: 0; }
 .parts button { flex: 0 1 28px; width: 28px; min-width: 10px; height: 44px; padding: 0 2px; display: grid; align-items: center; }
@@ -158,6 +169,9 @@ body {
 .key.now i { background: var(--play); box-shadow: inset 0 -6px 0 #dba90f; }
 .key.b.now i { box-shadow: inset 0 -7px 0 #dba90f, 0 0 0 1px #000; }
 .key.now.down i { background: #ffc107; box-shadow: inset 0 -2px 0 #dba90f; }
+
+/* A wrong key the microphone heard. */
+.key.heard i { background: #8fa39a; }
 
 /* Dot on the key that comes next; a number when one key repeats. */
 .key em {

@@ -34,8 +34,11 @@
       <div class="title"><h2 id="title"></h2><p id="by"></p></div>
       <div id="parts" class="parts" role="group" aria-label="Parts of the tune"></div>
       <button id="where" class="btn" type="button"><span>Find keys</span></button>
-      <button id="loop" class="btn" type="button" aria-pressed="false"><span>Repeat part</span></button>
+      <button id="loop" class="btn" type="button" aria-pressed="false" aria-label="Repeat this part"><span>Repeat</span></button>
       <button id="speed" class="btn" type="button"><span></span></button>
+      <button id="listen" class="btn" type="button" aria-pressed="false" aria-label="Listen to my piano">
+        <svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg><span>Listen</span>
+      </button>
       <button id="play" class="btn play" type="button"><svg viewBox="0 0 24 24"></svg><span></span></button>
     </header>
     <div id="stage" class="stage">

@@ -4,8 +4,9 @@ A landscape web app for iPhone that shows you how to play simple tunes on a pian
 
 - **The tune waits for you.** Press the yellow key and it moves on. The green dot shows which key is next, and a number means press the same key that many times.
 - **Play** makes it run by itself at Slow, Medium or Full speed, so you can listen or follow along on a real piano.
-- **Parts.** Each tune is split into short parts. Tap one to jump to it, or turn on Repeat part to practise it.
-- **Find keys** shows where the tune sits on a full-size piano. At a real piano, tap above the on-screen keys to move one note at a time.
+- **Parts.** Each tune is split into short parts. Tap one to jump to it, or turn on Repeat to practise it.
+- **Listen** uses the microphone to follow a real piano: play the right key, in any octave, and the tune moves on. A wrong key shows up grey. The app stays silent while listening, and the sound is analysed on the phone and never recorded or sent.
+- **Find keys** shows where the tune sits on a full-size piano. Without the microphone, tap above the on-screen keys to move one note at a time.
 - Works offline once installed, and stays landscape even when the phone's rotation lock is on.
 
 ## Run it
