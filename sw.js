@@ -1,9 +1,9 @@
 // Precache everything so the app works offline. Change VERSION on each release.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `easy-mode-piano-${VERSION}`;
 const FILES = [
   './', 'styles.css', 'manifest.webmanifest',
-  'js/app.js', 'js/audio.js', 'js/keys.js', 'js/listen.js', 'js/songs.js',
+  'js/app.js', 'js/audio.js', 'js/keys.js', 'js/listen.js', 'js/songs.js', 'js/sparkle.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'samples/a3.mp3', 'samples/c4.mp3', 'samples/ds4.mp3', 'samples/fs4.mp3', 'samples/a4.mp3',
   'samples/c5.mp3', 'samples/ds5.mp3', 'samples/fs5.mp3', 'samples/a5.mp3',

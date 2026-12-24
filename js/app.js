@@ -2,6 +2,7 @@ import { SONGS, GROUPS } from './songs.js';
 import { layoutKeys, describeKey, pianoMap } from './keys.js';
 import { initAudio, unlock, setSession, play as sound, stopAll, audioTime, audioRunning } from './audio.js';
 import { canListen, openMicrophone } from './listen.js';
+import { Trail, Fireworks, calm } from './sparkle.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -14,7 +15,7 @@ const saved = (() => {
 const save = () => {
   try { localStorage.setItem('easy-mode-piano', JSON.stringify(saved)); } catch { /* private mode */ }
 };
-saved.played ??= {};
+saved.stickers ??= {};
 saved.speed ??= 1;
 
 const SPEEDS = [{ name: 'Slow', rate: 0.5 }, { name: 'Medium', rate: 0.75 }, { name: 'Full', rate: 1 }];
@@ -30,13 +31,18 @@ function renderHome() {
   $('songs').innerHTML = GROUPS.filter((g) => filter === 'all' || g.id === filter).map((g) => `
     <h2>${esc(g.name)}</h2>
     <div class="grid">${SONGS.filter((s) => s.group === g.id).map(songCard).join('')}</div>`).join('');
+
+  const earned = SONGS.filter((s) => saved.stickers[s.id]).length;
+  $('tally').hidden = !earned;
+  $('tally').textContent = `${earned} of ${SONGS.length} stickers`;
 }
 
 function songCard(song) {
   const black = song.blackCount ? `, ${song.blackCount} black` : '';
   return `<a class="song" href="#${song.id}">${shape(song)}
     <b>${esc(song.title)}</b><span>${esc(song.by)}</span>
-    <span class="meta">${song.keyCount} keys${black}${saved.played[song.id] ? ' · Played' : ''}</span></a>`;
+    <span class="meta">${song.keyCount} keys${black}</span>
+    <span class="sticker${saved.stickers[song.id] ? '' : ' locked'}" role="img" aria-label="${saved.stickers[song.id] ? 'Sticker earned' : 'Sticker not earned yet'}">${song.sticker}</span></a>`;
 }
 
 // The opening of the tune as a picture: higher is further right on the piano.
@@ -81,7 +87,9 @@ let lastVoice = null;
 let frame = 0;
 let lastFrame = 0;
 let wakeLock = null;
+let quietUntil = 0;  // ignore the microphone while the app's own sound dies away
 let mic = null;       // open microphone, while listening
+let byHand = new Set(); // notes the player has played themselves
 let micRequest = 0;   // changes whenever listening is switched on or off
 
 const rate = () => (song.bpm / 60) * SPEEDS[saved.speed].rate; // beats per second
@@ -114,6 +122,7 @@ function openSong(next) {
 function closeSong() {
   cancelAnimationFrame(frame);
   setRunning(false);
+  endParty();
   stopListening();
   stopAll();
   song = null;
@@ -128,13 +137,17 @@ function closeSong() {
 
 function restart() {
   setRunning(false);
+  byHand.clear();
   seek(0);
 }
 
 function seek(noteIndex) {
   index = noteIndex;
+  if (finished) byHand.clear(); // a fresh go earns its own sticker
   finished = false;
   $('done').hidden = true;
+  endParty();
+  trail.clear();
   pos = song.notes[index].start;
   if (running) startClock();
   paint();
@@ -196,15 +209,22 @@ function ring(midi) {
 /** Play the waiting note and move to the one after it. */
 function stepOn() {
   if (finished) return;
-  ring(song.notes[index].midi);
+  const played = song.notes[index].midi;
+  ring(played);
+  byHand.add(index);
   if (mic) hideHint();
   else if (!saved.hinted) {
     if (index === 3) showHint(canListen() ? 'At a real piano? Tap Listen and play it there.' : 'At a real piano? Tap up here to move on.');
     if (index === 9) { saved.hinted = true; save(); hideHint(); }
   }
   advance();
+  trail.hit(keyX(played), finished ? null : keyX(song.notes[index].midi), H, glow());
   paint();
 }
+
+const keyX = (midi) => layout.keys.find((k) => k.midi === midi).center * W;
+/** Grows from 0 to 1 over the first notes. Mistakes never take it away. */
+const glow = () => Math.min(1, byHand.size / 14);
 
 /** Returns false when the tune is over. */
 function advance() {
@@ -225,16 +245,85 @@ function advance() {
 function finish() {
   finished = true;
   setRunning(false);
-  saved.played[song.id] = true;
-  save();
   hideHint();
+  // Listening to Play is fine, but the sticker is for playing it yourself.
+  const earned = byHand.size >= song.notes.length * 0.8;
+  const isNew = earned && !saved.stickers[song.id];
+  if (earned) { saved.stickers[song.id] = true; save(); }
+
   const next = SONGS[(SONGS.indexOf(song) + 1) % SONGS.length];
-  $('next').href = `#${next.id}`;
-  $('next').firstElementChild.textContent = `Next: ${next.title}`;
+  for (const link of document.querySelectorAll('.next')) {
+    link.href = `#${next.id}`;
+    link.firstElementChild.textContent = `Next: ${next.title}`;
+  }
   // Let the last note be heard, and stop a quick extra tap hitting a button.
   const ended = song;
-  setTimeout(() => { if (finished && song === ended) $('done').hidden = false; }, 700);
+  setTimeout(() => {
+    if (!finished || song !== ended) return;
+    if (earned) startParty(isNew);
+    else $('done').hidden = false;
+  }, 700);
 }
+
+// ---- The show after playing a tune by hand
+
+const trail = new Trail();
+const fireworks = new Fireworks($('sky'));
+const SHOW_SECONDS = 12;
+
+/** Play the end of the tune back, with a firework for every note. */
+function startParty(isNew) {
+  $('party').hidden = false;
+  $('prize').hidden = true;
+  $('skip').hidden = false;
+  $('prize').querySelector('.sticker').textContent = song.sticker;
+  $('prize').querySelector('p').textContent = isNew ? 'You got a sticker!' : 'You played it again!';
+  if (calm.matches || document.hidden) return showPrize();
+
+  stopAll();
+  const perSecond = song.bpm / 60;
+  let part = song.parts.length - 1;
+  while (part > 0 && (song.beats - song.parts[part - 1].start) / perSecond <= SHOW_SECONDS) part--;
+  const { first, start } = song.parts[part];
+  const notes = song.notes.slice(first);
+
+  const lead = 0.7;
+  const audible = audioRunning();
+  const time = audible ? audioTime : () => performance.now() / 1000;
+  const began = time();
+  const span = Math.max(1, song.high - song.low);
+  const shots = notes.map((n) => {
+    const at = lead + (n.start - start) / perSecond;
+    if (audible) sound(n.midi, { at: began + at }).release(began + at + n.dur / perSecond);
+    const height = (n.midi - song.low) / span;
+    return { at, x: layout.keys.find((k) => k.midi === n.midi).center * 0.88 + 0.06, y: 0.42 + height * 0.42 };
+  });
+  fireworks.start(shots, () => time() - began, showPrize);
+}
+
+function showPrize() {
+  $('skip').hidden = true;
+  $('prize').hidden = false;
+}
+
+function endParty() {
+  if ($('party').hidden) return;
+  $('party').hidden = true;
+  fireworks.stop();
+  stopAll();
+  quietUntil = performance.now() + 500;
+}
+
+$('skip').addEventListener('click', () => {
+  fireworks.stop();
+  stopAll();
+  showPrize();
+});
+// Small hands will tap the show, so let that set off more instead of ending it.
+$('party').addEventListener('pointerdown', (e) => {
+  if (e.target !== $('sky') || !$('prize').hidden) return;
+  fireworks.pop(e.offsetX, e.offsetY, '#ffd23f');
+});
 
 function nudge(el) {
   el.classList.remove('nudge');
@@ -289,7 +378,7 @@ function stopListening() {
 }
 
 function heard(midi) {
-  if (!song || running || finished || !$('sheet').hidden) return;
+  if (!song || running || finished || !$('sheet').hidden || performance.now() < quietUntil) return;
   const wanted = song.notes[index].midi;
   // Any octave will do: people often sit further up or down a real piano.
   if ((midi - wanted) % 12 === 0) return stepOn();
@@ -369,7 +458,7 @@ function runTick() {
 // ---- Controls
 
 $('play').addEventListener('click', togglePlay);
-$('again').addEventListener('click', () => { restart(); });
+for (const button of document.querySelectorAll('.again')) button.addEventListener('click', restart);
 $('loop').addEventListener('click', () => {
   loop = !loop;
   $('loop').setAttribute('aria-pressed', String(loop));
@@ -476,9 +565,9 @@ function pixelsPerBeat() {
   return Math.min(34 / durations[0], 58 / durations[durations.length >> 1]) * zoom;
 }
 
-function draw() {
+function draw(dt) {
   g.clearRect(0, 0, W, H);
-  if (finished) return;
+  if (finished) { trail.draw(g, dt); return; }
   const scale = pixelsPerBeat();
   const place = new Map(layout.keys.map((k) => [k.midi, k]));
   const yOf = (beat) => H - (beat - pos) * scale;
@@ -508,8 +597,9 @@ function draw() {
 
   // One line threading the notes together: this is the route the hand takes.
   g.lineCap = 'round';
-  g.lineWidth = 3;
-  g.strokeStyle = '#4f8f7c';
+  const lit = glow();
+  g.lineWidth = 3 + lit * 2;
+  g.strokeStyle = `rgb(${79 + lit * 176}, ${143 + lit * 86}, ${124 + lit * 14})`;
   for (let j = 1; j < visible.length; j++) {
     const a = visible[j - 1];
     const b = visible[j];
@@ -537,6 +627,8 @@ function draw() {
   fade.addColorStop(1, 'rgba(18,53,44,0)');
   g.fillStyle = fade;
   g.fillRect(0, 0, W, 46);
+
+  trail.draw(g, dt);
 }
 
 function roundRect(x, y, w, h, r) {
@@ -558,7 +650,7 @@ function tick(time) {
     pos += (target - pos) * (1 - Math.exp(-dt * 16));
     if (Math.abs(target - pos) < 0.002) pos = target;
   }
-  if (song) draw();
+  if (song) draw(dt);
   frame = requestAnimationFrame(tick);
 }
 
@@ -572,6 +664,7 @@ document.addEventListener('visibilitychange', () => {
   if (!song) return;
   if (document.hidden) {
     if (running) togglePlay();
+    if (!$('party').hidden && $('prize').hidden) $('skip').click();
     if ($('listen').getAttribute('aria-pressed') === 'true' && mic) { stopListening(); hideHint(); }
   } else keepAwake();
 });
@@ -580,6 +673,7 @@ new ResizeObserver(() => {
   if (!song) return;
   buildKeyboard();
   sizeCanvas();
+  if (!$('party').hidden) fireworks.size();
   paint();
 }).observe($('stage'));
 

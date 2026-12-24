@@ -28,6 +28,11 @@ test('song ids are unique', () => {
   assert.equal(new Set(SONGS.map((s) => s.id)).size, SONGS.length);
 });
 
+test('every song has its own sticker', () => {
+  assert.ok(SONGS.every((s) => s.sticker));
+  assert.equal(new Set(SONGS.map((s) => s.sticker)).size, SONGS.length);
+});
+
 test('service worker precaches every shipped file', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const root = new URL('../', import.meta.url);

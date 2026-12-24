@@ -21,6 +21,7 @@
     <nav class="rail">
       <h1>Easy Mode Piano</h1>
       <div id="filters" class="filters"></div>
+      <p id="tally" class="tally" hidden></p>
       <p id="install" class="install" hidden>To keep this on your phone, tap Share, then <b>Add to Home Screen</b>.</p>
     </nav>
     <div id="songs" class="songs"></div>
@@ -46,12 +47,22 @@
       <p id="hint" class="hint" hidden></p>
       <div id="done" class="done" hidden>
         <p>That’s the whole tune.</p>
-        <div><button id="again" class="btn" type="button"><span>Play it again</span></button>
-        <a id="next" class="btn play" href="#"><span></span></a></div>
+        <div><button class="btn again" type="button"><span>Play it again</span></button>
+        <a class="btn play next" href="#"><span></span></a></div>
       </div>
     </div>
     <div class="felt"></div>
     <div id="keyboard" class="keyboard"></div>
+    <div id="party" class="party" hidden>
+      <canvas id="sky"></canvas>
+      <button id="skip" class="btn" type="button"><span>Skip</span></button>
+      <div id="prize" class="prize" hidden>
+        <div class="sticker" aria-hidden="true"></div>
+        <p></p>
+        <div><button class="btn again" type="button"><span>Play it again</span></button>
+        <a class="btn play next" href="#"><span></span></a></div>
+      </div>
+    </div>
     <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></div>
   </main>
 </div>
